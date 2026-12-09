@@ -1,0 +1,302 @@
+# ============================================================
+# Pipeline de Integración Continua (CI) – pqr-service
+# Compila, prueba, mide cobertura y analiza la calidad del código
+# en cada pull request hacia main y después de cada merge.
+#
+# Orden de los pasos: primero lo más rápido y barato que puede
+# detener el pipeline (secretos), luego compilación y pruebas,
+# y al final el análisis de calidad, que necesita los resultados
+# de las pruebas. Así un error se detecta lo antes posible.
+# ============================================================
+name: CI
+
+# --- Cuándo se ejecuta ---
+on:
+  # Al abrir un PR hacia main o subir nuevos commits a un PR abierto:
+  # valida el cambio ANTES de integrarlo.
+  pull_request:
+    branches: [ main ]
+  # Al llegar commits a main (el merge):
+  # valida la integración real DESPUÉS de unir los cambios.
+  push:
+    branches: [ main ]
+
+# --- Permisos del pipeline (mínimo privilegio) ---
+permissions:
+  # Solo lectura del repositorio: el pipeline no puede modificar el código.
+  contents: read
+  # Permite pedir a GitHub un token de identidad OIDC,
+  # usado para autenticarse en SonarQube Cloud sin secretos guardados.
+  id-token: write
+  # Permiso para publicar la imagen en GitHub Container Registry
+  packages: write
+
+jobs:
+  build:
+    # Nombre del check que aparece en el PR
+    # (se usará en las reglas de protección de rama).
+    name: Compilar, probar y analizar
+    # Máquina temporal de GitHub donde corre el pipeline.
+    runs-on: ubuntu-latest
+
+    steps:
+      # Va primero porque todos los pasos siguientes necesitan el código.
+      # fetch-depth: 0 trae el historial completo de Git, que necesitan
+      # Gitleaks (para revisar todos los commits) y SonarQube (para
+      # identificar el código nuevo y a sus autores).
+      - name: Descargar el código
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      # Va antes de compilar para fallar rápido: no tiene sentido compilar
+      # ni probar un cambio que expone credenciales.
+      # Busca contraseñas, tokens y llaves de API en el código y en todo
+      # el historial de Git. --redact oculta el valor del secreto en el log
+      # para no volver a exponerlo. Si encuentra algo, detiene el pipeline.
+      - name: Detectar secretos con Gitleaks
+        env:
+          GITLEAKS_VERSION: 8.30.1   # versión sin la "v"; actualízala según la última publicada
+        run: |
+          BASE_URL="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          ARCHIVO="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl --proto '=https' --tlsv1.2 -sSfL -O "${BASE_URL}/${ARCHIVO}"
+          curl --proto '=https' --tlsv1.2 -sSfL -O "${BASE_URL}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          sha256sum --check --ignore-missing "gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          tar -xzf "${ARCHIVO}" gitleaks
+          ./gitleaks git . --redact --verbose
+
+      # Va antes de compilar porque Maven necesita Java.
+      # Instala Java 25 (Temurin), la misma versión del entorno local.
+      # cache: maven guarda las dependencias descargadas para que
+      # las siguientes ejecuciones sean más rápidas.
+      - name: Instalar Java 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      # Núcleo del CI: compila, ejecuta las pruebas unitarias y de la API,
+      # y genera el reporte de cobertura con JaCoCo, que usará SonarQube.
+      # Usa el Maven Wrapper para garantizar la misma versión de Maven.
+      # Si una prueba falla, el pipeline se detiene aquí.
+      - name: Compilar y ejecutar pruebas
+        run: ./mvnw -B verify
+
+      # Va justo después de las pruebas para guardar sus resultados.
+      # if: always() lo ejecuta aunque las pruebas fallen,
+      # que es cuando más se necesita revisar el detalle.
+      - name: Guardar reportes de pruebas
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reportes-pruebas
+          path: target/surefire-reports/
+
+      # Va después de compilar porque necesita las dependencias que Maven
+      # ya descargó en ~/.m2: así Trivy no consulta Maven Central, que
+      # limita las peticiones desde las IP compartidas de GitHub (error 429).
+      # Revisa las dependencias del pom.xml (incluidas las transitivas)
+      # contra bases de vulnerabilidades conocidas (CVE) y detiene el
+      # pipeline si hay alguna ALTA o CRÍTICA que ya tenga versión corregida.
+      # Descarga solo por HTTPS y validada con checksum.
+      - name: Revisar dependencias con Trivy
+        env:
+          TRIVY_VERSION: 0.76.2   # versión sin la "v"; actualízala según la última publicada
+        run: |
+          BASE_URL="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}"
+          ARCHIVO="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl --proto '=https' --tlsv1.2 -sSfL -O "${BASE_URL}/${ARCHIVO}"
+          curl --proto '=https' --tlsv1.2 -sSfL -O "${BASE_URL}/trivy_${TRIVY_VERSION}_checksums.txt"
+          sha256sum --check --ignore-missing "trivy_${TRIVY_VERSION}_checksums.txt"
+          tar -xzf "${ARCHIVO}" trivy
+          ./trivy fs . --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --offline-scan --exit-code 1
+
+      # Guarda el reporte de cobertura de JaCoCo (HTML y XML)
+      # para consultarlo desde la pestaña Actions.
+      - name: Guardar reporte de cobertura
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reporte-cobertura
+          path: target/jacoco-report/
+
+      # Prepara el análisis de calidad: reutiliza los componentes del
+      # analizador de SonarQube descargados en ejecuciones anteriores.
+      - name: Caché de SonarQube
+        uses: actions/cache@v6
+        with:
+          path: ~/.sonar/cache
+          key: ${{ runner.os }}-sonar
+          restore-keys: ${{ runner.os }}-sonar
+
+      # Va inmediatamente antes del análisis porque el token dura 30 minutos.
+      # Autenticación sin secretos: cambia el token OIDC de GitHub por un
+      # token temporal de SonarQube Cloud, solo con permiso de análisis.
+      # Fijada por SHA (acción de terceros) para evitar ataques a la
+      # cadena de suministro.
+      - name: Autenticar en SonarQube Cloud (OIDC, sin secretos)
+        uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad
+
+      # Va al final porque necesita el código compilado y el reporte de
+      # cobertura de los pasos anteriores; no repite las pruebas.
+      # Analiza errores, vulnerabilidades, duplicación y code smells.
+      # sonar.qualitygate.wait=true espera el resultado del quality gate
+      # y hace fallar el pipeline si el código nuevo no lo cumple.
+      # GITHUB_TOKEN (automático) permite asociar el análisis al PR.
+      - name: Análisis de calidad con SonarQube Cloud
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./mvnw -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.qualitygate.wait=true
+
+      # Va al final porque solo tiene sentido empaquetar un cambio que ya
+      # pasó las pruebas, los controles de seguridad y el quality gate.
+      # Construye la imagen de contenedor con Jib, sin Dockerfile, y la
+      # etiqueta con el SHA del commit para rastrearla hasta su código.
+      # No repite las pruebas (-DskipTests): ya se ejecutaron antes.
+      # La imagen queda en el Docker local del runner; todavía no se publica.
+      - name: Construir imagen de contenedor con Jib
+        run: >
+          ./mvnw -B package -DskipTests
+          -Dquarkus.container-image.build=true
+          -Dquarkus.container-image.tag=${{ github.sha }}
+
+      # Muestra la imagen generada como evidencia en el log.
+      - name: Verificar imagen construida
+        run: docker images taller/pqr-service
+
+      # Va justo después de construir la imagen y antes de cualquier
+      # publicación: una imagen vulnerable no debe salir del pipeline.
+      # Revisa todas las capas del contenedor: sistema operativo base,
+      # entorno de Java y librerías de la aplicación. Reutiliza el binario
+      # de Trivy ya descargado y verificado en el paso de dependencias.
+      # --offline-scan evita consultar Maven Central (límite de peticiones).
+      # Detiene el pipeline si hay vulnerabilidades ALTAS o CRÍTICAS
+      # que ya tengan versión corregida.
+      - name: Escanear imagen con Trivy
+        run: >
+          ./trivy image taller/pqr-service:${{ github.sha }}
+          --scanners vuln
+          --severity HIGH,CRITICAL
+          --ignore-unfixed
+          --offline-scan
+          --exit-code 1
+
+      # Va después del escaneo: solo se prueba el rendimiento de una imagen
+      # que ya pasó todos los controles de calidad y seguridad.
+      # Levanta la imagen construida en este pipeline (la misma que se
+      # desplegaría) y espera a que el health check indique que está lista.
+      - name: Levantar la imagen para la prueba de rendimiento
+        run: |
+          docker run -d --name pqr-service -p 8080:8080 taller/pqr-service:${{ github.sha }}
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:8080/q/health/ready > /dev/null; then
+              echo "Servicio listo"; exit 0
+            fi
+            sleep 2
+          done
+          echo "El servicio no estuvo listo a tiempo"; docker logs pqr-service; exit 1
+
+      # Ejecuta la prueba de rendimiento ligera con k6 contra el contenedor.
+      # Si no se cumplen los umbrales del script (errores, tiempos o checks),
+      # k6 termina con error y el pipeline falla.
+      # Igual que Gitleaks y Trivy: descarga solo por HTTPS y validada con checksum.
+      - name: Prueba de rendimiento con k6
+        env:
+          K6_VERSION: 1.4.2   # versión sin la "v"; actualízala según la última publicada
+          BASE_URL: http://localhost:8080
+        run: |
+          BASE="https://github.com/grafana/k6/releases/download/v${K6_VERSION}"
+          ARCHIVO="k6-v${K6_VERSION}-linux-amd64.tar.gz"
+          cd "$RUNNER_TEMP"
+          curl --proto '=https' --tlsv1.2 -sSfL -O "${BASE}/${ARCHIVO}"
+          curl --proto '=https' --tlsv1.2 -sSfL -O "${BASE}/k6-v${K6_VERSION}-checksums.txt"
+          sha256sum --check --ignore-missing "k6-v${K6_VERSION}-checksums.txt"
+          tar -xzf "${ARCHIVO}" --strip-components=1 "k6-v${K6_VERSION}-linux-amd64/k6"
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/k6" run --summary-export k6-resumen.json k6/smoke.js
+
+      # Guarda el resumen de la prueba (tiempos, percentiles, errores)
+      # como evidencia, aunque la prueba haya fallado.
+      - name: Guardar resultados de rendimiento
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: resultados-rendimiento
+          path: k6-resumen.json
+
+      # Publicar la imagen ya validada (Trivy + k6) en GitHub Container Registry.
+      # Solo en push a main: los PR validan, main publica. Si un paso anterior falló, no se llega aquí.
+      # Se publica la misma imagen probada (sin reconstruir), etiquetada con el SHA del commit,
+      # para que el CD despliegue exactamente lo que se validó y cada versión sea trazable a su commit.
+      - name: Iniciar sesión en GitHub Container Registry
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # token temporal creado en cada ejecución, sin secretos guardados
+        run: echo "$GHCR_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Publicar la imagen en GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          ORIGEN: taller/pqr-service:${{ github.sha }}
+          DESTINO: ghcr.io/${{ github.repository_owner }}/pqr-service:${{ github.sha }}
+        run: |
+          docker tag "$ORIGEN" "$DESTINO"
+          docker push "$DESTINO"
+          echo "### Imagen publicada" >> "$GITHUB_STEP_SUMMARY"
+          echo "\`$DESTINO\`" >> "$GITHUB_STEP_SUMMARY"
+
+      # Actualizar image.tag de dev en el repositorio GitOps (solo en main, después de publicar).
+      # Argo CD vigila Git, no el registro de imágenes: este commit es el aviso de que hay una versión nueva.
+      # Credencial: deploy key con escritura solo en pqr-service-gitops (secreto GITOPS_DEPLOY_KEY).
+      - name: Actualizar image.tag de dev en pqr-service-gitops
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GITOPS_DEPLOY_KEY: ${{ secrets.GITOPS_DEPLOY_KEY }}
+          NUEVO_TAG: ${{ github.sha }}
+          ORIGEN: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          # Llave privada en un archivo temporal del runner, legible solo por el proceso; se borra al terminar.
+          LLAVE="$RUNNER_TEMP/gitops_key"
+          install -m 600 /dev/null "$LLAVE"
+          printf '%s\n' "$GITOPS_DEPLOY_KEY" > "$LLAVE"
+          trap 'rm -f "$LLAVE"' EXIT
+
+          # Llaves públicas oficiales de GitHub (obtenidas por HTTPS) para verificar que el servidor SSH es GitHub.
+          mkdir -p ~/.ssh
+          curl -fsS --proto '=https' --tlsv1.2 https://api.github.com/meta \
+            | jq -r '.ssh_keys[] | "github.com " + .' > ~/.ssh/known_hosts
+          export GIT_SSH_COMMAND="ssh -i $LLAVE -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
+
+          # Clonar solo el último commit del repositorio GitOps.
+          git clone --depth 1 git@github.com:inggabrielr/pqr-service-gitops.git "$RUNNER_TEMP/gitops"
+          cd "$RUNNER_TEMP/gitops"
+
+          # Cambiar únicamente image.tag de dev (yq edita YAML respetando su estructura).
+          yq -i '.image.tag = strenv(NUEVO_TAG)' environments/dev/values.yaml
+          if git diff --quiet; then
+            echo "dev ya tiene la versión ${NUEVO_TAG}; no hay cambios."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Desplegar pqr-service ${NUEVO_TAG:0:12} en dev" -m "Origen: ${ORIGEN}"
+
+          # Si otro merge escribió antes en el repositorio GitOps, traer su cambio y reintentar (máximo 3 veces).
+          for intento in 1 2 3; do
+            git push origin HEAD:main && break
+            echo "Push rechazado; reintento ${intento}."
+            git pull --rebase origin main
+          done
+
+          echo "### Despliegue solicitado en dev" >> "$GITHUB_STEP_SUMMARY"
+          echo "\`environments/dev/values.yaml\` → \`image.tag: ${NUEVO_TAG}\`" >> "$GITHUB_STEP_SUMMARY"
+
+      # Detiene y elimina el contenedor de prueba, pase lo que pase.
+      - name: Detener el contenedor de prueba
+        if: always()
+        run: docker rm -f pqr-service || true
