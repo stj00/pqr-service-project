@@ -14,7 +14,7 @@ import java.util.random.RandomGenerator;
 public class PqrService {
 
     //El fin de este dato es hacer un cambio y probar que CI/CD completo, ver el cambio en la respuesta del servicio
-    public static final String DATO_DE_PRUEBA = " | DATO-PRUEBA-1";
+    public static final String DATO_DE_PRUEBA = " | DATO-PRUEBA-2";
 
     /** Catálogo de respuestas. %s se reemplaza por el id de la PQR. */
     static final List<String> MENSAJES = List.of(
@@ -28,7 +28,7 @@ public class PqrService {
             "La PQR %s fue cerrada. Gracias por ayudarnos a mejorar.",
             "Su PQR %s fue trasladada al área competente para su gestión.",
             "La PQR %s tiene una respuesta disponible en el portal de clientes.",
-            "La PQR %s no tiene una respuesta disponible"
+            "La PQR %s no tiene una respuesta disponible en el portal de clientes"
     );
 
     private final RandomGenerator random;
