@@ -2,12 +2,11 @@
 # Red Hat ya publicó la corrección en RHEL 9, pero aún no hay una etiqueta de la imagen que la incluya.
 # Revisar al vencer: buscar una etiqueta nueva y quitar las entradas corregidas.
 
-# json-glib (librería de microdnf). Corregida en 1.6.6-1.el9_9.1.
-# pqr-service no usa json-glib ni ejecuta microdnf en ejecución.
-CVE-2026-120194 exp:2026-12-31
+# Temporary risk acceptance for academic environment.
+# Review after Red Hat UBI base image is updated.
 
-# sqlite-libs (base de datos de rpm). Corregida en 3.34.1-12.el9_9.
-# pqr-service no usa SQLite; explotarlas requiere procesar datos maliciosos con sqlite.
-CVE-2026-119373 exp:2026-12-31
-CVE-2026-119379 exp:2026-12-31
-CVE-2026-119586 exp:2026-12-31
+# libzstd
+CVE-2026-124851 exp:2026-12-31
+
+# python3 and python3-libs
+CVE-2026-82049 exp:2026-12-31
