@@ -16,8 +16,8 @@
         <surefire-plugin.version>3.5.0</surefire-plugin.version>
         <!-- SonarQube Cloud: organización y proyecto (según el asistente de SonarQube Cloud) -->
         <sonar.host.url>https://sonarcloud.io</sonar.host.url>
-        <sonar.organization>inggabrielr</sonar.organization>
-        <sonar.projectKey>inggabrielr_pqr-service</sonar.projectKey>
+        <sonar.organization>stj00</sonar.organization>
+        <sonar.projectKey>stj00_pqr-service-project</sonar.projectKey>
         <!-- Ruta del reporte combinado de cobertura generado por JaCoCo -->
         <sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/jacoco-report/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
     </properties>

@@ -28,7 +28,7 @@ una **deploy key**: llave SSH limitada a un único repositorio.
 | Parte | Dónde | Permiso |
 |---|---|---|
 | Llave pública | `pqr-service-gitops` → Settings → Deploy keys | Lectura y escritura, solo ese repositorio |
-| Llave privada | `pqr-service` → Settings → Secrets → `GITOPS_DEPLOY_KEY` | Solo la usa el CI; cifrada |
+| Llave privada | `pqr-service-project` → Settings → Secrets → `GITOPS_DEPLOY_KEY` | Solo la usa el CI; cifrada |
 
 Autenticación por firma: la llave privada firma un reto y GitHub lo verifica con la pública; la llave privada nunca viaja.
 
@@ -47,7 +47,7 @@ gh repo deploy-key add gitops-deploy-key.pub -R inggabrielr/pqr-service-gitops -
 Guardar la llave privada como secreto del repositorio del CI:
 
 ```bash
-gh secret set GITOPS_DEPLOY_KEY -R inggabrielr/pqr-service < gitops-deploy-key
+gh secret set GITOPS_DEPLOY_KEY -R stj00/pqr-service-project < gitops-deploy-key
 ```
 
 Probar la autenticación (responde con el nombre del repositorio, no del usuario):
@@ -87,7 +87,7 @@ rm gitops-deploy-key gitops-deploy-key.pub
     # llave temporal + known_hosts oficiales de GitHub
     git clone --depth 1 git@github.com:inggabrielr/pqr-service-gitops.git "$RUNNER_TEMP/gitops"
     yq -i '.image.tag = strenv(NUEVO_TAG)' environments/dev/values.yaml
-    git commit -am "Desplegar pqr-service ${NUEVO_TAG:0:12} en dev" -m "Origen: <commit de código>"
+    git commit -am "Desplegar pqr-service-project ${NUEVO_TAG:0:12} en dev" -m "Origen: <commit de código>"
     git push origin HEAD:main
 ```
 
@@ -95,7 +95,7 @@ Versión completa en [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml
 
 ### Verificar (lado del CI)
 
-El último commit de pqr-service-gitops es de `github-actions[bot]` ("Desplegar pqr-service … en dev") y su enlace
+El último commit de pqr-service-gitops es de `github-actions[bot]` ("Desplegar pqr-service-project … en dev") y su enlace
 "Origen" apunta al commit de código integrado.
 
 ```bash

@@ -25,12 +25,12 @@ Umbrales de `k6/smoke.js`:
 ```yaml
 - name: Levantar la imagen para la prueba de rendimiento
   run: |
-    docker run -d --name pqr-service -p 8080:8080 taller/pqr-service:${{ github.sha }}
+    docker run -d --name pqr-service-project -p 8080:8080 taller/pqr-service-project:${{ github.sha }}
     for i in $(seq 1 30); do
       if curl -sf http://localhost:8080/q/health/ready > /dev/null; then echo "Servicio listo"; exit 0; fi
       sleep 2
     done
-    echo "El servicio no estuvo listo a tiempo"; docker logs pqr-service; exit 1
+    echo "El servicio no estuvo listo a tiempo"; docker logs pqr-service-project; exit 1
 - name: Prueba de rendimiento con k6
   env:
     K6_VERSION: 1.4.2
@@ -51,7 +51,7 @@ Umbrales de `k6/smoke.js`:
     name: resultados-rendimiento
     path: k6-resumen.json
 - if: always()
-  run: docker rm -f pqr-service || true
+  run: docker rm -f pqr-service-project || true
 ```
 
 **Verificar:** resumen de k6 con todos los umbrales en ✓; artefacto **resultados-rendimiento**.

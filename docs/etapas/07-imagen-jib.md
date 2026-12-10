@@ -19,7 +19,7 @@
 
 ```properties
 quarkus.container-image.group=taller
-quarkus.container-image.name=pqr-service
+quarkus.container-image.name=pqr-service-project
 quarkus.jib.base-jvm-image=registry.access.redhat.com/ubi9/openjdk-25-runtime:1.24-5.1795165358
 ```
 
@@ -32,7 +32,7 @@ quarkus.jib.base-jvm-image=registry.access.redhat.com/ubi9/openjdk-25-runtime:1.
     -Dquarkus.container-image.build=true
     -Dquarkus.container-image.tag=${{ github.sha }}
 - name: Verificar imagen construida
-  run: docker images taller/pqr-service
+  run: docker images taller/pqr-service-project
 ```
 
 - Etiqueta = SHA del commit: cada imagen es rastreable hasta su código.

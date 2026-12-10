@@ -1,9 +1,9 @@
 # pqr-service
 
-[![CI](https://github.com/inggabrielr/pqr-service/actions/workflows/ci.yml/badge.svg)](https://github.com/inggabrielr/pqr-service/actions/workflows/ci.yml)
-[![CodeQL](https://github.com/inggabrielr/pqr-service/actions/workflows/codeql.yml/badge.svg)](https://github.com/inggabrielr/pqr-service/actions/workflows/codeql.yml)
-[![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=inggabrielr_pqr-service&metric=alert_status)](https://sonarcloud.io/project/overview?id=inggabrielr_pqr-service)
-[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=inggabrielr_pqr-service&metric=coverage)](https://sonarcloud.io/project/overview?id=inggabrielr_pqr-service)
+[![CI](https://github.com/inggabrielr/pqr-service/actions/workflows/ci.yml/badge.svg)](https://github.com/stj00/pqr-service-project/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/stj00/pqr-service-project/actions/workflows/codeql.yml/badge.svg)](https://github.com/stj00/pqr-service-project/actions/workflows/codeql.yml)
+[![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=stj00_pqr-service-project&metric=alert_status)](https://sonarcloud.io/project/overview?id=inggabrielr_pqr-service)
+[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=stj00_pqr-service-project&metric=coverage)](https://sonarcloud.io/project/overview?id=inggabrielr_pqr-service-project)
 
 Servicio REST en Quarkus que recibe el id de una PQR y devuelve un mensaje de respuesta,
 con un pipeline de Integración Continua (CI) en GitHub Actions. El despliegue (CD) está en
