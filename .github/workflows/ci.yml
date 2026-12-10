@@ -272,7 +272,7 @@ jobs:
           export GIT_SSH_COMMAND="ssh -i $LLAVE -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
 
           # Clonar solo el último commit del repositorio GitOps.
-          git clone --depth 1 git@github.com:inggabrielr/pqr-service-gitops.git "$RUNNER_TEMP/gitops"
+          git clone --depth 1 git@github.com:stj00/pqr-service-gitops.git "$RUNNER_TEMP/gitops"
           cd "$RUNNER_TEMP/gitops"
 
           # Cambiar únicamente image.tag de dev (yq edita YAML respetando su estructura).
@@ -299,4 +299,4 @@ jobs:
       # Detiene y elimina el contenedor de prueba, pase lo que pase.
       - name: Detener el contenedor de prueba
         if: always()
-        run: docker rm -f pqr-service || true
+        run: docker rm -f pqr-service-project || true
