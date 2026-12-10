@@ -28,7 +28,7 @@ public class PqrService {
             "La PQR %s fue cerrada. Gracias por ayudarnos a mejorar.",
             "Su PQR %s fue trasladada al área competente para su gestión.",
             "La PQR %s tiene una respuesta disponible en el portal de clientes.",
-            "La PQR %s no tiene una respuesta disponible en el portal de clientes"
+            "La PQR %s no tiene una respuesta disponible aun en el portal de clientes."
     );
 
     private final RandomGenerator random;
