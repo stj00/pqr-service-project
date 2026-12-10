@@ -94,7 +94,7 @@ open target/jacoco-report/index.html  # reporte de cobertura
 
 ```bash
 ./mvnw package -DskipTests -Dquarkus.container-image.build=true -Dquarkus.container-image.tag=local
-docker run --rm -p 9090:8080 taller/pqr-service:local
+docker run --rm -p 9090:8080 taller/pqr-service-project:local
 curl http://localhost:9090/pqr/PQR-2026
 ```
 
@@ -103,7 +103,7 @@ curl http://localhost:9090/pqr/PQR-2026
 ```bash
 gitleaks git . --redact --verbose                                                 # secretos
 trivy fs . --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed             # dependencias
-trivy image taller/pqr-service:local --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed  # imagen
+trivy image taller/pqr-service-project:local --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed  # imagen
 BASE_URL=http://localhost:9090 k6 run k6/smoke.js                                 # rendimiento
 ```
 

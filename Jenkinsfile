@@ -138,7 +138,7 @@ pipeline {
         stage('Construcción de la imagen') {
             steps {
                 sh './mvnw -B package -DskipTests -Dquarkus.container-image.build=true -Dquarkus.container-image.tag="$GIT_COMMIT"'
-                sh 'docker images taller/pqr-service'
+                sh 'docker images taller/pqr-service-project'
             }
         }
 
@@ -146,7 +146,7 @@ pipeline {
         // Las excepciones justificadas están en .trivyignore (con vencimiento).
         stage('Escaneo de la imagen') {
             steps {
-                sh '"$TOOLS/trivy" image "taller/pqr-service:$GIT_COMMIT" --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --offline-scan --exit-code 1'
+                sh '"$TOOLS/trivy" image "taller/pqr-service-project:$GIT_COMMIT" --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --offline-scan --exit-code 1'
             }
         }
 
@@ -156,13 +156,13 @@ pipeline {
             steps {
                 sh '''
                     set -e
-                    docker run -d --name "pqr-service-$BUILD_NUMBER" -p "$PERF_PORT:8080" "taller/pqr-service:$GIT_COMMIT"
+                    docker run -d --name "pqr-service-project-$BUILD_NUMBER" -p "$PERF_PORT:8080" "taller/pqr-service-project:$GIT_COMMIT"
                     for i in $(seq 1 30); do
                         if curl -sf "http://localhost:$PERF_PORT/q/health/ready" > /dev/null; then
                             echo "Servicio listo"; break
                         fi
                         if [ "$i" -eq 30 ]; then
-                            echo "El servicio no estuvo listo a tiempo"; docker logs "pqr-service-$BUILD_NUMBER"; exit 1
+                            echo "El servicio no estuvo listo a tiempo"; docker logs "pqr-service-project-$BUILD_NUMBER"; exit 1
                         fi
                         sleep 2
                     done
@@ -176,7 +176,7 @@ pipeline {
     post {
         always {
             archiveArtifacts allowEmptyArchive: true, artifacts: 'k6-resumen.json'
-            sh 'docker rm -f "pqr-service-$BUILD_NUMBER" || true'
+            sh 'docker rm -f "pqr-service-project-$BUILD_NUMBER" || true'
         }
         failure {
             echo 'Pipeline fallido: el cambio no debe integrarse a main.'

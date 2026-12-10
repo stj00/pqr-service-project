@@ -164,7 +164,7 @@ jobs:
 
       # Muestra la imagen generada como evidencia en el log.
       - name: Verificar imagen construida
-        run: docker images taller/pqr-service
+        run: docker images taller/pqr-service-project
 
       # Va justo después de construir la imagen y antes de cualquier
       # publicación: una imagen vulnerable no debe salir del pipeline.
@@ -176,7 +176,7 @@ jobs:
       # que ya tengan versión corregida.
       - name: Escanear imagen con Trivy
         run: >
-          ./trivy image taller/pqr-service:${{ github.sha }}
+          ./trivy image taller/pqr-service-project:${{ github.sha }}
           --scanners vuln
           --severity HIGH,CRITICAL
           --ignore-unfixed
@@ -189,14 +189,14 @@ jobs:
       # desplegaría) y espera a que el health check indique que está lista.
       - name: Levantar la imagen para la prueba de rendimiento
         run: |
-          docker run -d --name pqr-service -p 8080:8080 taller/pqr-service:${{ github.sha }}
+          docker run -d --name pqr-service-project -p 8080:8080 taller/pqr-service-project:${{ github.sha }}
           for i in $(seq 1 30); do
             if curl -sf http://localhost:8080/q/health/ready > /dev/null; then
               echo "Servicio listo"; exit 0
             fi
             sleep 2
           done
-          echo "El servicio no estuvo listo a tiempo"; docker logs pqr-service; exit 1
+          echo "El servicio no estuvo listo a tiempo"; docker logs pqr-service-project; exit 1
 
       # Ejecuta la prueba de rendimiento ligera con k6 contra el contenedor.
       # Si no se cumplen los umbrales del script (errores, tiempos o checks),
@@ -239,8 +239,8 @@ jobs:
       - name: Publicar la imagen en GHCR
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
-          ORIGEN: taller/pqr-service:${{ github.sha }}
-          DESTINO: ghcr.io/${{ github.repository_owner }}/pqr-service:${{ github.sha }}
+          ORIGEN: taller/pqr-service-project:${{ github.sha }}
+          DESTINO: ghcr.io/${{ github.repository_owner }}/pqr-service-project:${{ github.sha }}
         run: |
           docker tag "$ORIGEN" "$DESTINO"
           docker push "$DESTINO"
@@ -284,7 +284,7 @@ jobs:
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "Desplegar pqr-service ${NUEVO_TAG:0:12} en dev" -m "Origen: ${ORIGEN}"
+          git commit -am "Desplegar pqr-service-project ${NUEVO_TAG:0:12} en dev" -m "Origen: ${ORIGEN}"
 
           # Si otro merge escribió antes en el repositorio GitOps, traer su cambio y reintentar (máximo 3 veces).
           for intento in 1 2 3; do

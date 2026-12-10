@@ -47,7 +47,7 @@ En los pasos sin inconvenientes se deja un tip.
 - **Solución:** crear el repo antes del push (o usar *fork*):
   ```bash
   gh auth login
-  gh repo create pqr-service --public --source=. --remote=origin --push
+  gh repo create pqr-service-project --public --source=. --remote=origin --push
   ```
 
 ### E7. `gh release list` con "error connecting to github"

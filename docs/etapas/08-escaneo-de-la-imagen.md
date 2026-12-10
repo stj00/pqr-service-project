@@ -17,7 +17,7 @@
 ```yaml
 - name: Escanear imagen con Trivy
   run: >
-    ./trivy image taller/pqr-service:${{ github.sha }}
+    ./trivy image taller/pqr-service-project:${{ github.sha }}
     --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --offline-scan --exit-code 1
 ```
 

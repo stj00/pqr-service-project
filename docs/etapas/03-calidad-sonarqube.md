@@ -24,8 +24,8 @@ Configuración en SonarQube Cloud:
 
 ```xml
 <sonar.host.url>https://sonarcloud.io</sonar.host.url>
-<sonar.organization>inggabrielr</sonar.organization>
-<sonar.projectKey>inggabrielr_pqr-service</sonar.projectKey>
+<sonar.organization>stj00</sonar.organization>
+<sonar.projectKey>stj00_pqr-service-project</sonar.projectKey>
 <sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/jacoco-report/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
 ```
 

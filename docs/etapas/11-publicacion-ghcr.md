@@ -7,7 +7,7 @@
 ## Pasos manuales
 
 > [!IMPORTANT]
-> **Una vez, después de la primera publicación, en GitHub.** Paquete `pqr-service` → **Package settings** → **Change visibility → Public** (los clústeres lo descargan sin credenciales) y, en **Manage Actions access**, el repositorio `pqr-service` con rol *Write*.
+> **Una vez, después de la primera publicación, en GitHub.** Paquete `pqr-service-project` → **Package settings** → **Change visibility → Public** (los clústeres lo descargan sin credenciales) y, en **Manage Actions access**, el repositorio `pqr-service` con rol *Write*.
 
 ## Implementación
 
@@ -26,7 +26,7 @@
 
 ```properties
 # application.properties
-quarkus.jib.labels."org.opencontainers.image.source"=https://github.com/inggabrielr/pqr-service
+quarkus.jib.labels."org.opencontainers.image.source"=https://github.com/stj00/pqr-service-project
 ```
 
 ```yaml
@@ -44,8 +44,8 @@ permissions:
 - name: Publicar la imagen en GHCR
   if: github.event_name == 'push' && github.ref == 'refs/heads/main'
   env:
-    ORIGEN: taller/pqr-service:${{ github.sha }}
-    DESTINO: ghcr.io/${{ github.repository_owner }}/pqr-service:${{ github.sha }}
+    ORIGEN: taller/pqr-service-project:${{ github.sha }}
+    DESTINO: ghcr.io/${{ github.repository_owner }}/pqr-service-project:${{ github.sha }}
   run: |
     docker tag "$ORIGEN" "$DESTINO"
     docker push "$DESTINO"
@@ -59,7 +59,7 @@ permissions:
 Consumir la imagen publicada (sin autenticación):
 
 ```bash
-docker pull ghcr.io/inggabrielr/pqr-service:<sha-del-commit>
+docker pull ghcr.io/stj00/pqr-service-project:<sha-del-commit>
 ```
 
 Ubicación en GitHub: repositorio → columna derecha → **Packages → pqr-service**.
